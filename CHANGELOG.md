@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.22](https://github.com/krewbot-organization/LocalMuse/compare/v1.2.21...v1.2.22) (2026-12-12)
+
+
+### Features
+
+* **local-model:** pin the hosted lamq runtime ([#145](https://github.com/krewbot-organization/LocalMuse/issues/145)) ([e7e379c](https://github.com/krewbot-organization/LocalMuse/commit/e7e379c0f61ae73afdd668c78c5f07a90bf652bb))
+
+
+### Bug Fixes
+
+* **local-model:** pin mlx 0.32.5 in lamq's runtime ([#143](https://github.com/krewbot-organization/LocalMuse/issues/143)) ([a75d819](https://github.com/krewbot-organization/LocalMuse/commit/a75d819592e4302c841ecc2d741480c629071ad4))
+
 ## [1.2.21](https://github.com/krewbot-organization/LocalMuse/compare/v1.2.20...v1.2.21) (2026-12-12)
 
 
