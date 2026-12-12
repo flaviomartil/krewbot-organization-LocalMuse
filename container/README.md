@@ -3,6 +3,15 @@
 The same server as the Mac app, headless, for a VPS or any always-on machine (design §1). Your iPhone and
 Macs pair with it; no Mac has to run it.
 
+## Self-hosting guides
+
+Step-by-step guides for running it on your own hardware, from install to a paired iPhone:
+
+- [A Linux VPS](../docs/self-host/linux-vps.md) (Hetzner, DigitalOcean and the like)
+- [A Synology NAS](../docs/self-host/synology-nas.md) (and QNAP, TrueNAS, Unraid)
+- [A Raspberry Pi](../docs/self-host/raspberry-pi.md) (or another ARM64 board)
+- [Proxmox](../docs/self-host/proxmox.md) (a home server)
+
 ## Moving from your Mac
 
 Ask the assistant on your Mac to move KrewBot to your server (any machine you can `ssh` into with your
