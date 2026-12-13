@@ -880,6 +880,9 @@ time it was seen. **Relay watch (approved 2026-11-12, "relay watch"):** while
     else its home country (`/providers`); a host it doesn't place adds no flag. The apps ask only for the
     models on screen; the server keeps each answer 6 hours. A picked OpenRouter model with more than one
     host lists them ("Through DeepInfra (United States), …").
+  - Requests to OpenRouter carry its app-attribution headers (`HTTP-Referer: https://www.krewbot.com`,
+    `X-OpenRouter-Title: KrewBot`): the app's name and website only, no user data. They give KrewBot an
+    OpenRouter app page and a place in its public rankings. No other provider's requests carry them.
 - **Key protection:**
   - A local model-call proxy in the server injects the real key or token, and engines run with a dummy. Keys
     are stored in the Keychain on the Mac or in the container's encrypted secrets file. In the container,
