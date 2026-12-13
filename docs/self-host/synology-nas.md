@@ -4,8 +4,10 @@ Written for a Synology with Container Manager (DSM 7.2 or later). The same steps
 (Container Station) or a TerraMaster, with the NAS's own Docker UI in place of Synology's; the notes at the
 end cover the differences.
 
-Tested shape: a Synology DS923+ (x86-64) on DSM 7.2. ARM-based Synology models (the `aarch64` ones) work
-too, since the image is built for `linux/amd64` and `linux/arm64`, but they are slower.
+Written for: a Synology DS923+ (x86-64) on DSM 7.2. ARM-based Synology models (the `aarch64` ones) should
+work too, since the image is built for `linux/amd64` and `linux/arm64`, but they are slower. This guide is
+**not** claimed as run end-to-end on a Synology by the author — the maintainer-verified run behind these
+fixes was x86-64 Ubuntu (see `linux-vps.md`) — so please report what worked and what didn't on your NAS.
 
 ## 1. The machine
 
@@ -45,9 +47,17 @@ Same as anywhere: save it in your password manager and pass it every start.
 
 ```sh
 sudo mkdir -p /volume1/docker/krewbot
+sudo chmod 700 /volume1/docker/krewbot   # only root can open this folder, so another DSM user can't read the data/key under it
 sudo sh -c 'umask 077; printf "KREWBOT_SECRET_KEY=%s\n" "$(openssl rand -hex 32)" > /volume1/docker/krewbot/krewbot.env'
 sudo cat /volume1/docker/krewbot/krewbot.env   # copy it into your password manager, then keep the file private
 ```
+
+> **Warnings.** (1) `--env-file` values show in `docker inspect` and are stored in the container's config,
+> so a full NAS/VM backup that includes the container config includes the key — don't share `docker inspect`
+> output. (2) **No egress firewall:** a container you run yourself has no outgoing firewall
+> (`container/README.md`): the agent's commands reach whatever the container can, including
+> `169.254.169.254` and your private network (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). Keep that
+> in mind for what is on your LAN, or block those ranges in your firewall.
 
 The key encrypts `/data/secrets.json` (model tokens, mail and vault passwords). Without it the server
 makes its own key inside `/data`, and a backup of the folder would expose the secrets.
@@ -56,8 +66,16 @@ makes its own key inside `/data`, and a backup of the folder would expose the se
 
 From SSH:
 
+The image is still private, so the pull fails unless you `sudo docker login ghcr.io` first with a token
+that has `read:packages` (Container Manager's registry login works too). Building from source on the NAS
+itself is not practical; build on a PC/VM instead (`linux-vps.md`: ~5 minutes/9 GB on 4 x86 vCPUs) and
+transfer/load the image, or pull once you have access.
+
+Put `TS_AUTHKEY=tskey-auth-...` in `krewbot.env` **before the first run** (section 6 explains why):
+
 ```sh
-sudo docker pull ghcr.io/krewbot-organization/krewbot:edge          # docker login ghcr.io first while it's private
+sudo sh -c 'printf "TS_AUTHKEY=tskey-auth-...\n" >> /volume1/docker/krewbot/krewbot.env'
+sudo docker pull ghcr.io/krewbot-organization/krewbot:edge   # after docker login, above; or load an image you built elsewhere
 sudo docker run -d --name krewbot --restart unless-stopped \
   -v /volume1/docker/krewbot/data:/data \
   --env-file /volume1/docker/krewbot/krewbot.env \
@@ -67,23 +85,19 @@ sudo docker logs -f krewbot
 
 Or in Container Manager: **Image** → pull `ghcr.io/krewbot-organization/krewbot:edge`, then
 **Container** → Create → pick the image, add the folder bind `/volume1/docker/krewbot/data` → `/data`, add
-the environment variable `KREWBOT_SECRET_KEY` (from the file), and set the container to restart
+the environment variables `KREWBOT_SECRET_KEY` and `TS_AUTHKEY` (from the file), and set the container to restart
 automatically.
 
 Don't publish any port. Devices reach it over Tailscale or on your home network.
 
 ## 6. Pair your iPhone or Mac
 
-The NAS is on your home network, so a phone on the same Wi-Fi can pair directly. Away from home you need
-Tailscale (install the Tailscale app on the phone and put the NAS on the tailnet):
-
-```sh
-# optional: join the tailnet with an auth key from the Tailscale admin console
-sudo docker run ... -e TS_AUTHKEY=tskey-auth-... ...
-# or turn Tailscale on in settings.json and sign in through the link in the log
-sudo docker exec -it krewbot vi /data/settings.json   # "tailscale": {"enabled": true}
-sudo docker restart krewbot && sudo docker logs -f krewbot
-```
+**No pairing code is made without Tailscale, at home or not** — the NAS being on your home network is not
+enough, and until it is on a tailnet the log shows no QR. Install the Tailscale app on the phone, and put
+the NAS on the same tailnet with `TS_AUTHKEY` in `krewbot.env` before the first `docker run` (section 5).
+Don't edit `settings.json` inside the image instead: it has no `vi`, copying it out and back with
+`docker cp` stops the server from starting, and the server does not currently print a Tailscale login
+link (#171).
 
 In the Tailscale admin console (DNS page), turn on MagicDNS and HTTPS certificates.
 
@@ -101,7 +115,7 @@ Scan the QR with the KrewBot iPhone app, or paste the link on a Mac. The first d
 On the app, or from the terminal:
 
 ```sh
-sudo docker exec -i krewbot krewbot secret set model-token
+sudo docker exec -it krewbot krewbot secret set model-token   # -it: hidden prompt, no echo
 sudo docker exec krewbot krewbot finish-setup
 sudo docker exec krewbot krewbot status
 ```
@@ -113,9 +127,11 @@ your password manager. To back up `/data` by hand (Hyper Backup, snapshots, or a
 
 ```sh
 sudo docker stop krewbot
-sudo tar czf /volume1/docker/krewbot/krewbot-data-$(date +%F).tar.gz -C /volume1/docker/krewbot/data .
+sudo sh -c 'umask 077; tar czf /volume1/docker/krewbot/krewbot-data-$(date +%F).tar.gz -C /volume1/docker/krewbot/data .'
 sudo docker start krewbot
 ```
+
+`umask 077` keeps the backup unreadable by other users.
 
 Stop the container first so the SQLite database is copied cleanly. Restore by untarring into the same
 folder and starting with the same `KREWBOT_SECRET_KEY`.
@@ -123,7 +139,7 @@ folder and starting with the same `KREWBOT_SECRET_KEY`.
 ## 9. Updating
 
 ```sh
-sudo docker pull ghcr.io/krewbot-organization/krewbot:edge
+sudo docker pull ghcr.io/krewbot-organization/krewbot:edge   # needs ghcr login while the image is private (section 5)
 sudo docker stop krewbot && sudo docker rm krewbot
 sudo docker run -d --name krewbot --restart unless-stopped \
   -v /volume1/docker/krewbot/data:/data \
@@ -146,6 +162,10 @@ again with the same folder and variable. The data stays; the server migrates its
 - **ARM models are slow.** The image pulls and the browser are much slower on an ARM Synology than on an
   x86 one. Chatting is fine; the browser is not great.
 - **Don't expose it.** No published ports: the assistant is not meant to face the internet.
+- **No QR in the log.** No pairing code without Tailscale, even on the home Wi-Fi. `TS_AUTHKEY` in the env
+  file before the first run; the image has no `vi`, and `docker cp` of `settings.json` breaks startup.
+- **`docker exec -i … secret set`.** Use `-it` so the hidden prompt shows; plain `-i` echoes the token and
+  waits for Ctrl-D.
 
 ## Other NAS
 
