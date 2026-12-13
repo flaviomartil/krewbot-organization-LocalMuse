@@ -1,14 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "(in": {
-      "comment": "(in",
-      "value": "(in"
-    },
-    ":": {
-      "comment": ":",
-      "value": ":"
-    },
     "ACCESS WITH CARE": {
       "comment": "ACCESS WITH CARE",
       "value": "ACCESS WITH CARE"
