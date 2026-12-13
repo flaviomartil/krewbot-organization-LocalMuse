@@ -107,6 +107,16 @@ Then:
 sudo docker exec -it krewbot krewbot pair
 ```
 
+Redacted example, from the maintainer-verified Synology run (keys, links, QR and `.ts.net` names removed):
+
+```text
+On your tailnet as <redacted>.ts.net.
+<QR code redacted>
+Scan this with the KrewBot app on your iPhone, or open this link on your Mac ...
+krewbot://pair?<redacted>
+It works once, until <time>.
+```
+
 Scan the QR with the KrewBot iPhone app, or paste the link on a Mac. The first device sets it up
 (model, name); later `krewbot pair` adds more.
 
